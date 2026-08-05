@@ -30,6 +30,63 @@ pub fn spinner_frame(tick: usize) -> char {
     SPINNER_FRAMES[tick % SPINNER_FRAMES.len()]
 }
 
+/// A morphing "star" glyph, like Claude Code's thinking indicator.
+const THINKING_GLYPHS: [&str; 6] = ["✢", "✳", "✶", "✻", "✽", "✶"];
+
+/// One glyph frame advance per ~4 spinner ticks, so it morphs noticeably slower
+/// than the spinner pulses, which reads as more organic than a fixed-rate cycle.
+pub fn thinking_glyph(tick: usize) -> &'static str {
+    THINKING_GLYPHS[(tick / 4) % THINKING_GLYPHS.len()]
+}
+
+/// Warm color pulse for the thinking glyph, cycling independently of its shape.
+const THINKING_PULSE: [Color; 4] = [
+    Color::Rgb(224, 175, 104),
+    Color::Rgb(230, 150, 90),
+    Color::Rgb(200, 130, 200),
+    Color::Rgb(224, 175, 104),
+];
+
+pub fn thinking_pulse(tick: usize) -> Color {
+    THINKING_PULSE[(tick / 2) % THINKING_PULSE.len()]
+}
+
+pub const THINKING_VERBS: [&str; 24] = [
+    "Thinking",
+    "Pondering",
+    "Ideating",
+    "Noodling",
+    "Ruminating",
+    "Marinating",
+    "Percolating",
+    "Simmering",
+    "Conjuring",
+    "Synthesizing",
+    "Puzzling",
+    "Mulling",
+    "Contemplating",
+    "Brewing",
+    "Cooking",
+    "Musing",
+    "Wondering",
+    "Deliberating",
+    "Formulating",
+    "Computing",
+    "Processing",
+    "Digesting",
+    "Grokking",
+    "Untangling",
+];
+
+pub fn random_verb() -> &'static str {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.subsec_nanos())
+        .unwrap_or(0);
+    THINKING_VERBS[(nanos as usize) % THINKING_VERBS.len()]
+}
+
 pub fn panel(title: &str) -> Block<'_> {
     Block::default()
         .borders(Borders::ALL)

@@ -43,6 +43,7 @@ pub struct App {
     pub stream_rx: Option<UnboundedReceiver<StreamEvent>>,
     pub status: Option<String>,
     pub spinner_tick: usize,
+    pub thinking_verb: &'static str,
 }
 
 impl App {
@@ -71,6 +72,7 @@ impl App {
             stream_rx: None,
             status: None,
             spinner_tick: 0,
+            thinking_verb: "Thinking",
         }
     }
 
@@ -292,6 +294,7 @@ impl App {
         self.stream_rx = Some(rx);
         self.streaming = true;
         self.stream_buf.clear();
+        self.thinking_verb = crate::theme::random_verb();
 
         let client = self.client.clone();
         let model = self.current_model.clone();

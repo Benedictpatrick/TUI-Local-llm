@@ -286,36 +286,38 @@ fn draw_chat(frame: &mut Frame, app: &App) {
         ])
         .split(area);
 
-    let (status, status_color) = if app.streaming {
-        (
-            format!(
-                "{} waiting for response... (Esc to cancel)",
-                theme::spinner_frame(app.spinner_tick)
+    let header_tail = if app.streaming {
+        let pulse = theme::thinking_pulse(app.spinner_tick);
+        vec![
+            Span::styled(
+                theme::thinking_glyph(app.spinner_tick),
+                Style::default().fg(pulse).add_modifier(Modifier::BOLD),
             ),
-            theme::WARNING,
-        )
+            Span::styled(
+                format!(" {}… ", app.thinking_verb),
+                Style::default().fg(pulse).add_modifier(Modifier::BOLD),
+            ),
+            Span::styled("(Esc to cancel)", theme::footer_hint()),
+        ]
     } else {
-        (
+        vec![Span::styled(
             app.status
                 .clone()
                 .unwrap_or_else(|| "F2: history   Esc: quit".to_string()),
-            theme::MUTED,
-        )
+            Style::default()
+                .fg(theme::MUTED)
+                .add_modifier(Modifier::BOLD),
+        )]
     };
-    let header = Paragraph::new(Line::from(vec![
+    let mut header_spans = vec![
         Span::styled(
             format!("model: {}", app.current_model),
             Style::default().fg(theme::TEXT),
         ),
         Span::styled("   |   ", theme::footer_hint()),
-        Span::styled(
-            status,
-            Style::default()
-                .fg(status_color)
-                .add_modifier(Modifier::BOLD),
-        ),
-    ]))
-    .block(theme::panel_active("ollie"));
+    ];
+    header_spans.extend(header_tail);
+    let header = Paragraph::new(Line::from(header_spans)).block(theme::panel_active("ollie"));
     frame.render_widget(header, chunks[0]);
 
     let inner_width = chunks[1].width.saturating_sub(2) as usize;
