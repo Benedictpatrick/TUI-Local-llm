@@ -12,6 +12,24 @@ pub const MUTED: Color = Color::Rgb(86, 95, 137);
 pub const TEXT: Color = Color::Rgb(192, 202, 245);
 pub const HEADING: Color = Color::Rgb(125, 207, 255);
 
+pub const USER_BUBBLE_BG: Color = Color::Rgb(26, 36, 30);
+pub const USER_BUBBLE_FG: Color = Color::Rgb(158, 206, 106);
+pub const ASSISTANT_BUBBLE_BG: Color = Color::Rgb(24, 28, 42);
+pub const ASSISTANT_BUBBLE_FG: Color = Color::Rgb(122, 162, 247);
+pub const SYSTEM_BUBBLE_BG: Color = Color::Rgb(38, 33, 22);
+pub const SYSTEM_BUBBLE_FG: Color = Color::Rgb(224, 175, 104);
+pub const CODE_BG: Color = Color::Rgb(15, 17, 26);
+
+pub const ICON_USER: &str = "◆";
+pub const ICON_ASSISTANT: &str = "✦";
+pub const ICON_SYSTEM: &str = "▪";
+
+const SPINNER_FRAMES: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+
+pub fn spinner_frame(tick: usize) -> char {
+    SPINNER_FRAMES[tick % SPINNER_FRAMES.len()]
+}
+
 pub fn panel(title: &str) -> Block<'_> {
     Block::default()
         .borders(Borders::ALL)

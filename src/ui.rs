@@ -1,13 +1,64 @@
 use ratatui::layout::{Constraint, Direction, Layout};
-use ratatui::style::{Modifier, Style};
+use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{List, ListItem, Paragraph, Wrap};
 use ratatui::Frame;
+use unicode_width::UnicodeWidthStr;
 
 use crate::app::{App, Screen};
 use crate::markdown::render_markdown;
 use crate::ollama::Role;
 use crate::theme;
+
+/// Renders one chat turn as a background-tinted "bubble": a role header
+/// followed by its (already markdown-rendered) content lines padded out
+/// to `inner_width` so the tint reads as a full-width card.
+fn push_bubble(lines: &mut Vec<Line<'static>>, role: Role, content: &str, inner_width: usize, live: bool) {
+    let (icon, label, fg, bg) = match role {
+        Role::User => (theme::ICON_USER, "you", theme::USER_BUBBLE_FG, theme::USER_BUBBLE_BG),
+        Role::Assistant => (
+            theme::ICON_ASSISTANT,
+            "assistant",
+            theme::ASSISTANT_BUBBLE_FG,
+            theme::ASSISTANT_BUBBLE_BG,
+        ),
+        Role::System => (theme::ICON_SYSTEM, "system", theme::SYSTEM_BUBBLE_FG, theme::SYSTEM_BUBBLE_BG),
+    };
+
+    lines.push(Line::from(vec![
+        Span::styled(format!("╭ {icon} "), Style::default().fg(fg).add_modifier(Modifier::BOLD)),
+        Span::styled(label.to_string(), Style::default().fg(fg).add_modifier(Modifier::BOLD)),
+        Span::styled(" ─", Style::default().fg(fg)),
+    ]));
+
+    for line in render_markdown(content).lines {
+        lines.push(tint_line(line, bg, inner_width));
+    }
+    if live {
+        lines.push(tint_line(
+            Line::from(Span::styled("▋", Style::default().fg(fg))),
+            bg,
+            inner_width,
+        ));
+    }
+    lines.push(Line::from(""));
+}
+
+fn tint_line(line: Line<'static>, bg: Color, inner_width: usize) -> Line<'static> {
+    let mut width = 0usize;
+    let mut spans: Vec<Span<'static>> = Vec::with_capacity(line.spans.len() + 1);
+    spans.push(Span::styled(" ", Style::default().bg(bg)));
+    for span in line.spans {
+        width += UnicodeWidthStr::width(span.content.as_ref());
+        let style = if span.style.bg.is_none() { span.style.bg(bg) } else { span.style };
+        spans.push(Span::styled(span.content, style));
+    }
+    let pad = inner_width.saturating_sub(width + 1);
+    if pad > 0 {
+        spans.push(Span::styled(" ".repeat(pad), Style::default().bg(bg)));
+    }
+    Line::from(spans)
+}
 
 pub fn draw(frame: &mut Frame, app: &App) {
     match app.screen {
@@ -114,7 +165,7 @@ fn draw_model_picker(frame: &mut Frame, app: &App) {
     let footer = Paragraph::new(footer_line(&[
         ("type", "search"),
         ("enter", "select"),
-        ("ctrl+h", "history"),
+        ("f2", "history"),
         ("ctrl+r", "refresh"),
         ("esc", "clear/quit"),
     ]))
@@ -201,14 +252,17 @@ fn draw_chat(frame: &mut Frame, app: &App) {
 
     let (status, status_color) = if app.streaming {
         (
-            "waiting for response... (Esc to cancel)".to_string(),
+            format!(
+                "{} waiting for response... (Esc to cancel)",
+                theme::spinner_frame(app.spinner_tick)
+            ),
             theme::WARNING,
         )
     } else {
         (
             app.status
                 .clone()
-                .unwrap_or_else(|| "Ctrl+H: history   Esc: quit".to_string()),
+                .unwrap_or_else(|| "F2: history   Esc: quit".to_string()),
             theme::MUTED,
         )
     };
@@ -220,32 +274,20 @@ fn draw_chat(frame: &mut Frame, app: &App) {
     .block(theme::panel_active("ollie"));
     frame.render_widget(header, chunks[0]);
 
+    let inner_width = chunks[1].width.saturating_sub(2) as usize;
+
     let mut lines: Vec<Line> = Vec::new();
     for msg in &app.messages {
-        let (label, color) = match msg.role {
-            Role::User => ("you", theme::SUCCESS),
-            Role::Assistant => ("assistant", theme::ACCENT),
-            Role::System => ("system", theme::WARNING),
-        };
-        lines.push(Line::from(Span::styled(
-            format!("── {label} ──"),
-            Style::default().fg(color).add_modifier(Modifier::BOLD),
-        )));
-        lines.extend(render_markdown(&msg.content).lines);
-        lines.push(Line::from(""));
+        push_bubble(&mut lines, msg.role.clone(), &msg.content, inner_width, false);
     }
     if app.streaming || !app.stream_buf.is_empty() {
-        lines.push(Line::from(Span::styled(
-            "── assistant ──",
-            Style::default().fg(theme::ACCENT).add_modifier(Modifier::BOLD),
-        )));
-        lines.extend(render_markdown(&app.stream_buf).lines);
-        if app.streaming {
-            lines.push(Line::from(Span::styled(
-                "▋",
-                Style::default().fg(theme::ACCENT),
-            )));
-        }
+        push_bubble(
+            &mut lines,
+            Role::Assistant,
+            &app.stream_buf,
+            inner_width,
+            app.streaming,
+        );
     }
 
     let total_lines = lines.len() as u16;

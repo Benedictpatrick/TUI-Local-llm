@@ -2,10 +2,11 @@
 
 A fast, polished terminal UI for chatting with your local [Ollama](https://ollama.com) models — the TUI, chat history, and syntax highlighting that the stock `ollama run` CLI doesn't give you.
 
-- **Streaming responses** — tokens render live as the model generates them
-- **Model picker** — pick from any model you've already pulled locally
-- **Auto-saved history** — every conversation is saved to a local SQLite DB and browsable/resumable (`Ctrl+H`)
-- **Markdown + syntax highlighting** — headers, lists, bold/italic, and highlighted fenced code blocks render right in your terminal
+- **Streaming responses** — tokens render live as the model generates them, with an animated spinner while it thinks
+- **Chat bubbles** — each turn renders as a color-tinted, icon-labeled card (`◆ you` / `✦ assistant`), not a wall of plain text
+- **Model picker** — type to search your installed models, pick one to start a chat
+- **Auto-saved history** — every conversation is saved to a local SQLite DB and browsable/resumable, rename or delete sessions right from the list (`F2`)
+- **Markdown + syntax highlighting** — headers, lists, bold/italic, and fenced code blocks in their own highlighted panel
 - **100% local** — talks only to `http://localhost:11434`, no cloud API keys, no telemetry
 
 ## Requirements
@@ -40,7 +41,7 @@ On launch you'll see a searchable list of your installed models. Just start typi
 | type | filter models by name |
 | `↑` / `↓` | move selection |
 | `Enter` | select model / start chat |
-| `Ctrl+H` | open chat history |
+| `F2` | open chat history |
 | `Ctrl+R` | retry connecting to Ollama |
 | `Esc` | clear search, or quit if search is empty |
 
@@ -52,7 +53,7 @@ On launch you'll see a searchable list of your installed models. Just start typi
 | `Alt+Enter` | insert a newline without sending |
 | `←` `→` `Home` `End` `Backspace` `Delete` | edit the input like a normal text field |
 | `PageUp` / `PageDown` | scroll chat history up/down |
-| `Ctrl+H` | open chat history browser |
+| `F2` | open chat history browser |
 | `Esc` | cancel an in-flight response, or quit if idle |
 
 **Session history**
@@ -67,6 +68,11 @@ On launch you'll see a searchable list of your installed models. Just start typi
 | `Esc` | back |
 
 Chat history lives in `~/.ollie/history.db` (SQLite).
+
+### Dev tools
+
+- `cargo run --example debug_stream` — exercises the Ollama streaming client standalone (no TUI), useful when diagnosing connection issues
+- `cargo run --example debug_render` — renders the chat screen to a headless buffer and prints it, useful for checking layout changes without a live terminal
 
 ## How it works
 

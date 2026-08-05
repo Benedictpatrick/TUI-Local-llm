@@ -45,6 +45,9 @@ enum Action {
 async fn run(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>, app: &mut App) -> Result<()> {
     loop {
         app.poll_stream();
+        if app.streaming {
+            app.tick_spinner();
+        }
         terminal.draw(|f| ui::draw(f, app))?;
 
         if event::poll(TICK_RATE)? {
@@ -81,6 +84,11 @@ fn handle_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> Action {
                 Action::None
             }
             KeyCode::Char('r') if modifiers.contains(KeyModifiers::CONTROL) => Action::RefreshModels,
+            KeyCode::F(2) => {
+                app.refresh_sessions();
+                app.screen = Screen::SessionPicker;
+                Action::None
+            }
             KeyCode::Char('h') if modifiers.contains(KeyModifiers::CONTROL) => {
                 app.refresh_sessions();
                 app.screen = Screen::SessionPicker;
@@ -172,6 +180,10 @@ fn handle_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> Action {
                 }
                 KeyCode::Char('c') if modifiers.contains(KeyModifiers::CONTROL) => {
                     app.should_quit = true;
+                }
+                KeyCode::F(2) => {
+                    app.refresh_sessions();
+                    app.screen = Screen::SessionPicker;
                 }
                 KeyCode::Char('h') if modifiers.contains(KeyModifiers::CONTROL) => {
                     app.refresh_sessions();

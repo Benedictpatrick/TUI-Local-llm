@@ -42,6 +42,7 @@ pub struct App {
     pub stream_buf: String,
     pub stream_rx: Option<UnboundedReceiver<StreamEvent>>,
     pub status: Option<String>,
+    pub spinner_tick: usize,
 }
 
 impl App {
@@ -69,7 +70,12 @@ impl App {
             stream_buf: String::new(),
             stream_rx: None,
             status: None,
+            spinner_tick: 0,
         }
+    }
+
+    pub fn tick_spinner(&mut self) {
+        self.spinner_tick = self.spinner_tick.wrapping_add(1);
     }
 
     // ---------- models ----------

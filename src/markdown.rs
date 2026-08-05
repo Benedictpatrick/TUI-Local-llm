@@ -7,6 +7,8 @@ use syntect::highlighting::{Style as SynStyle, ThemeSet};
 use syntect::parsing::SyntaxSet;
 use syntect::util::LinesWithEndings;
 
+use crate::theme;
+
 fn syntax_set() -> &'static SyntaxSet {
     static SET: OnceLock<SyntaxSet> = OnceLock::new();
     SET.get_or_init(SyntaxSet::load_defaults_newlines)
@@ -35,21 +37,52 @@ fn highlight_code(code: &str, lang: &str) -> Vec<Line<'static>> {
         let ranges: Vec<(SynStyle, &str)> = highlighter
             .highlight_line(line, ss)
             .unwrap_or_default();
-        let spans: Vec<Span<'static>> = ranges
-            .into_iter()
-            .map(|(style, text)| {
-                Span::styled(
-                    text.trim_end_matches('\n').to_string(),
-                    Style::default().fg(syn_to_ratatui(style.foreground)),
-                )
-            })
-            .collect();
+        let mut spans: Vec<Span<'static>> = vec![Span::styled(
+            "  ",
+            Style::default().bg(theme::CODE_BG),
+        )];
+        spans.extend(ranges.into_iter().map(|(style, text)| {
+            Span::styled(
+                text.trim_end_matches('\n').to_string(),
+                Style::default()
+                    .fg(syn_to_ratatui(style.foreground))
+                    .bg(theme::CODE_BG),
+            )
+        }));
         lines.push(Line::from(spans));
     }
     if lines.is_empty() {
-        lines.push(Line::from(""));
+        lines.push(Line::from(Span::styled(
+            "  ",
+            Style::default().bg(theme::CODE_BG),
+        )));
     }
     lines
+}
+
+fn code_pill(lang: &str) -> Line<'static> {
+    let label = if lang.is_empty() { "code" } else { lang };
+    Line::from(vec![
+        Span::styled("╭─", Style::default().fg(theme::MUTED)),
+        Span::styled(
+            format!(" {label} "),
+            Style::default()
+                .fg(theme::BG)
+                .bg(theme::ACCENT_ALT)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            "─".repeat(6),
+            Style::default().fg(theme::MUTED),
+        ),
+    ])
+}
+
+fn code_footer() -> Line<'static> {
+    Line::from(Span::styled(
+        format!("╰{}", "─".repeat(9)),
+        Style::default().fg(theme::MUTED),
+    ))
 }
 
 /// Renders a markdown message body into styled ratatui `Text`, syntax-highlighting
@@ -88,13 +121,9 @@ pub fn render_markdown(source: &str) -> Text<'static> {
             }
             Event::End(TagEnd::CodeBlock) => {
                 in_code_block = false;
-                let border = Style::default().fg(Color::DarkGray);
-                lines.push(Line::from(Span::styled(
-                    format!("── {} ──", if code_lang.is_empty() { "code" } else { &code_lang }),
-                    border,
-                )));
+                lines.push(code_pill(&code_lang));
                 lines.extend(highlight_code(&code_buf, &code_lang));
-                lines.push(Line::from(Span::styled("──────────", border)));
+                lines.push(code_footer());
             }
             Event::Text(text) => {
                 if in_code_block {
@@ -106,8 +135,8 @@ pub fn render_markdown(source: &str) -> Text<'static> {
             }
             Event::Code(text) => {
                 current.push(Span::styled(
-                    text.to_string(),
-                    Style::default().fg(Color::Yellow),
+                    format!(" {text} "),
+                    Style::default().fg(theme::WARNING).bg(theme::CODE_BG),
                 ));
             }
             Event::SoftBreak => {
@@ -142,12 +171,12 @@ pub fn render_markdown(source: &str) -> Text<'static> {
                 current.push(Span::styled(
                     prefix,
                     Style::default()
-                        .fg(Color::Cyan)
+                        .fg(theme::HEADING)
                         .add_modifier(Modifier::BOLD),
                 ));
                 style_stack.push(
                     Style::default()
-                        .fg(Color::Cyan)
+                        .fg(theme::HEADING)
                         .add_modifier(Modifier::BOLD),
                 );
             }
@@ -160,7 +189,7 @@ pub fn render_markdown(source: &str) -> Text<'static> {
                     flush_line!();
                 }
                 current.push(Span::raw("  ".repeat(list_depth.saturating_sub(1))));
-                current.push(Span::styled("• ", Style::default().fg(Color::Magenta)));
+                current.push(Span::styled("• ", Style::default().fg(theme::ACCENT_ALT)));
             }
             Event::End(TagEnd::Item) => {
                 flush_line!();
@@ -176,7 +205,7 @@ pub fn render_markdown(source: &str) -> Text<'static> {
                 flush_line!();
             }
             Event::Start(Tag::BlockQuote(_)) => {
-                current.push(Span::styled("┃ ", Style::default().fg(Color::DarkGray)));
+                current.push(Span::styled("┃ ", Style::default().fg(theme::MUTED)));
             }
             Event::End(TagEnd::BlockQuote(_)) => {
                 flush_line!();
