@@ -67,6 +67,15 @@ On launch you'll see a searchable list of your installed models. Just start typi
 | `F2` | open chat history browser |
 | `Esc` | cancel an in-flight response, or quit if idle |
 
+Type `/` in the input to open a command palette:
+
+| Command | Action |
+|---|---|
+| `/exit` | quit ollie |
+| `/clear` | start a fresh chat in the current session |
+| `/model` | switch to a different model, keeping your chat history |
+| `/help` | list all commands in-chat |
+
 **Session history**
 
 | Key | Action |

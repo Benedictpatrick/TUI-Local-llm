@@ -1,11 +1,11 @@
-use ratatui::layout::{Constraint, Direction, Layout};
+use ratatui::layout::{Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span, Text};
-use ratatui::widgets::{List, ListItem, Paragraph, Wrap};
+use ratatui::widgets::{Clear, List, ListItem, Paragraph, Wrap};
 use ratatui::Frame;
 use unicode_width::UnicodeWidthStr;
 
-use crate::app::{App, Screen};
+use crate::app::{App, Screen, SLASH_COMMANDS};
 use crate::markdown::render_markdown;
 use crate::ollama::Role;
 use crate::theme;
@@ -137,8 +137,14 @@ fn draw_model_picker(frame: &mut Frame, app: &App) {
         ])
         .split(area);
 
+    let title_text = match app.model_picker_mode {
+        crate::app::ModelPickerMode::NewSession => "ollie — local Ollama TUI chat".to_string(),
+        crate::app::ModelPickerMode::SwitchModel => {
+            format!("Switch model (currently: {})", app.current_model)
+        }
+    };
     let title = Paragraph::new(Span::styled(
-        "ollie — local Ollama TUI chat",
+        title_text,
         Style::default()
             .add_modifier(Modifier::BOLD)
             .fg(theme::HEADING),
@@ -427,4 +433,42 @@ fn draw_chat(frame: &mut Frame, app: &App) {
             (chunks[2].y + 1 + row).min(chunks[2].y + chunks[2].height.saturating_sub(2));
         frame.set_cursor_position((cursor_x, cursor_y));
     }
+
+    draw_slash_menu(frame, app, chunks[2]);
+}
+
+/// Floating autocomplete popup for `/` commands, anchored just above the input box.
+fn draw_slash_menu(frame: &mut Frame, app: &App, input_area: Rect) {
+    let matches = app.slash_matches();
+    if matches.is_empty() {
+        return;
+    }
+
+    let popup_height = matches.len() as u16 + 2;
+    let popup_width = 56u16.min(input_area.width);
+    let popup_y = input_area.y.saturating_sub(popup_height);
+    let popup = Rect {
+        x: input_area.x,
+        y: popup_y,
+        width: popup_width,
+        height: popup_height,
+    };
+
+    let items: Vec<ListItem> = matches
+        .iter()
+        .enumerate()
+        .map(|(row, &idx)| {
+            let (name, desc) = SLASH_COMMANDS[idx];
+            let style = if row == app.slash_cursor {
+                theme::selected()
+            } else {
+                Style::default().fg(theme::TEXT)
+            };
+            ListItem::new(format!(" {name:<8} {desc}")).style(style)
+        })
+        .collect();
+    let list = List::new(items).block(theme::panel_active("commands  ↑/↓ · Tab · Enter"));
+
+    frame.render_widget(Clear, popup);
+    frame.render_widget(list, popup);
 }

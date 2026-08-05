@@ -101,6 +101,14 @@ impl Storage {
         Ok(())
     }
 
+    pub fn update_session_model(&self, session_id: i64, model: &str) -> Result<()> {
+        self.conn.execute(
+            "UPDATE sessions SET model = ?1 WHERE id = ?2",
+            params![model, session_id],
+        )?;
+        Ok(())
+    }
+
     pub fn load_messages(&self, session_id: i64) -> Result<Vec<ChatMessage>> {
         let mut stmt = self
             .conn

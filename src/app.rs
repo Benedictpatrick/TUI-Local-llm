@@ -12,6 +12,23 @@ pub enum Screen {
     Chat,
 }
 
+/// Why the model picker screen is currently open.
+#[derive(PartialEq, Eq, Clone, Copy)]
+pub enum ModelPickerMode {
+    /// Picking a model to start a brand new chat session.
+    NewSession,
+    /// Switching the model of the current session via `/model`, keeping history.
+    SwitchModel,
+}
+
+/// name, description shown in the `/` autocomplete dropdown.
+pub const SLASH_COMMANDS: [(&str, &str); 4] = [
+    ("/exit", "Quit ollie"),
+    ("/clear", "Start a fresh chat in this session"),
+    ("/model", "Switch model, keeping this chat's history"),
+    ("/help", "Show available commands"),
+];
+
 pub struct App {
     pub screen: Screen,
     pub should_quit: bool,
@@ -22,6 +39,7 @@ pub struct App {
     pub models: Vec<ModelInfo>,
     pub model_cursor: usize,
     pub model_filter: String,
+    pub model_picker_mode: ModelPickerMode,
     pub startup_error: Option<String>,
 
     pub sessions: Vec<SessionSummary>,
@@ -34,6 +52,7 @@ pub struct App {
 
     pub input: Vec<char>,
     pub input_cursor: usize,
+    pub slash_cursor: usize,
 
     pub chat_scroll: u16,
     pub chat_auto_scroll: bool,
@@ -56,6 +75,7 @@ impl App {
             models: Vec::new(),
             model_cursor: 0,
             model_filter: String::new(),
+            model_picker_mode: ModelPickerMode::NewSession,
             startup_error: None,
             sessions: Vec::new(),
             session_cursor: 0,
@@ -65,6 +85,7 @@ impl App {
             messages: Vec::new(),
             input: Vec::new(),
             input_cursor: 0,
+            slash_cursor: 0,
             chat_scroll: 0,
             chat_auto_scroll: true,
             streaming: false,
@@ -150,6 +171,17 @@ impl App {
         }
     }
 
+    /// Switches the current session to a different model, keeping chat history.
+    pub fn switch_model(&mut self, model: String) {
+        if let Some(session_id) = self.current_session_id {
+            let _ = self.storage.update_session_model(session_id, &model);
+        }
+        self.current_model = model;
+        self.screen = Screen::Chat;
+        self.model_picker_mode = ModelPickerMode::NewSession;
+        self.status = Some("Switched model.".to_string());
+    }
+
     pub fn resume_session(&mut self, summary: &SessionSummary) {
         match self.storage.load_messages(summary.id) {
             Ok(msgs) => {
@@ -211,6 +243,7 @@ impl App {
     pub fn input_insert(&mut self, c: char) {
         self.input.insert(self.input_cursor, c);
         self.input_cursor += 1;
+        self.slash_cursor = 0;
     }
 
     pub fn input_newline(&mut self) {
@@ -222,12 +255,14 @@ impl App {
             self.input_cursor -= 1;
             self.input.remove(self.input_cursor);
         }
+        self.slash_cursor = 0;
     }
 
     pub fn input_delete_forward(&mut self) {
         if self.input_cursor < self.input.len() {
             self.input.remove(self.input_cursor);
         }
+        self.slash_cursor = 0;
     }
 
     pub fn input_move_left(&mut self) {
@@ -268,6 +303,75 @@ impl App {
         if self.chat_scroll == 0 {
             self.chat_auto_scroll = true;
         }
+    }
+
+    // ---------- slash commands ----------
+
+    /// Indices into `SLASH_COMMANDS` matching the current input, shown as an
+    /// autocomplete dropdown. Only active while the input is still a bare
+    /// `/word` with no space yet.
+    pub fn slash_matches(&self) -> Vec<usize> {
+        let text = self.input_str();
+        if !text.starts_with('/') || text.contains(' ') || text.contains('\n') {
+            return Vec::new();
+        }
+        SLASH_COMMANDS
+            .iter()
+            .enumerate()
+            .filter(|(_, (name, _))| name.starts_with(text.as_str()))
+            .map(|(i, _)| i)
+            .collect()
+    }
+
+    pub fn slash_menu_up(&mut self) {
+        self.slash_cursor = self.slash_cursor.saturating_sub(1);
+    }
+
+    pub fn slash_menu_down(&mut self) {
+        let count = self.slash_matches().len();
+        if self.slash_cursor + 1 < count {
+            self.slash_cursor += 1;
+        }
+    }
+
+    /// Executes the currently-highlighted slash command, if any is selected.
+    pub fn execute_selected_slash(&mut self) {
+        let matches = self.slash_matches();
+        let Some(&idx) = matches.get(self.slash_cursor) else {
+            return;
+        };
+        let (name, _) = SLASH_COMMANDS[idx];
+        self.input_clear();
+        self.slash_cursor = 0;
+        match name {
+            "/exit" => self.should_quit = true,
+            "/clear" => {
+                let model = self.current_model.clone();
+                self.start_new_session(model);
+            }
+            "/model" => {
+                self.model_picker_mode = ModelPickerMode::SwitchModel;
+                self.model_filter.clear();
+                self.model_cursor = 0;
+                self.screen = Screen::ModelPicker;
+            }
+            "/help" => self.push_help_message(),
+            _ => {}
+        }
+    }
+
+    fn push_help_message(&mut self) {
+        let mut content = String::from("Available commands:\n\n");
+        for (name, desc) in SLASH_COMMANDS {
+            content.push_str(&format!("- `{name}` — {desc}\n"));
+        }
+        content.push_str("\nKeybindings: F2 history · PageUp/PageDown scroll · Alt+Enter newline");
+        self.messages.push(ChatMessage {
+            role: Role::System,
+            content,
+        });
+        self.chat_auto_scroll = true;
+        self.chat_scroll = 0;
     }
 
     // ---------- chat ----------

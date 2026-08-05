@@ -10,7 +10,7 @@ use crossterm::terminal::{
 use ratatui::backend::CrosstermBackend;
 use ratatui::Terminal;
 
-use ollie_tui::app::{App, Screen};
+use ollie_tui::app::{App, ModelPickerMode, Screen};
 use ollie_tui::ollama::OllamaClient;
 use ollie_tui::storage::Storage;
 use ollie_tui::ui;
@@ -77,11 +77,14 @@ fn handle_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> Action {
     match app.screen {
         Screen::ModelPicker => match code {
             KeyCode::Esc => {
-                if app.model_filter.is_empty() {
-                    app.should_quit = true;
-                } else {
+                if !app.model_filter.is_empty() {
                     app.model_filter.clear();
                     app.model_cursor = 0;
+                } else if app.model_picker_mode == ModelPickerMode::SwitchModel {
+                    app.model_picker_mode = ModelPickerMode::NewSession;
+                    app.screen = Screen::Chat;
+                } else {
+                    app.should_quit = true;
                 }
                 Action::None
             }
@@ -115,7 +118,10 @@ fn handle_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> Action {
                 let indices = app.filtered_model_indices();
                 if let Some(&i) = indices.get(app.model_cursor) {
                     let name = app.models[i].name.clone();
-                    app.start_new_session(name);
+                    match app.model_picker_mode {
+                        ModelPickerMode::NewSession => app.start_new_session(name),
+                        ModelPickerMode::SwitchModel => app.switch_model(name),
+                    }
                 }
                 Action::None
             }
@@ -196,6 +202,10 @@ fn handle_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> Action {
                 KeyCode::Enter if modifiers.contains(KeyModifiers::ALT) => {
                     app.input_newline();
                 }
+                KeyCode::Up if !app.slash_matches().is_empty() => app.slash_menu_up(),
+                KeyCode::Down if !app.slash_matches().is_empty() => app.slash_menu_down(),
+                KeyCode::Tab if !app.slash_matches().is_empty() => app.slash_menu_down(),
+                KeyCode::Enter if !app.slash_matches().is_empty() => app.execute_selected_slash(),
                 KeyCode::Enter => app.send_message(),
                 KeyCode::Backspace => app.input_backspace(),
                 KeyCode::Delete => app.input_delete_forward(),
