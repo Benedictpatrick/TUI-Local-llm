@@ -18,7 +18,7 @@ fn push_bubble(
     role: Role,
     content: &str,
     inner_width: usize,
-    live: bool,
+    thinking: Option<(&'static str, &'static str, Color)>,
 ) {
     let (icon, label, fg, bg) = match role {
         Role::User => (
@@ -53,15 +53,34 @@ fn push_bubble(
         Span::styled(" ─", Style::default().fg(fg)),
     ]));
 
-    for line in render_markdown(content).lines {
-        lines.push(tint_line(line, bg, inner_width));
-    }
-    if live {
-        lines.push(tint_line(
-            Line::from(Span::styled("▋", Style::default().fg(fg))),
-            bg,
-            inner_width,
-        ));
+    if content.is_empty() {
+        if let Some((glyph, verb, pulse)) = thinking {
+            lines.push(tint_line(
+                Line::from(vec![
+                    Span::styled(
+                        glyph,
+                        Style::default().fg(pulse).add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(
+                        format!(" {verb}…"),
+                        Style::default().fg(pulse).add_modifier(Modifier::BOLD),
+                    ),
+                ]),
+                bg,
+                inner_width,
+            ));
+        }
+    } else {
+        for line in render_markdown(content).lines {
+            lines.push(tint_line(line, bg, inner_width));
+        }
+        if let Some((glyph, _, pulse)) = thinking {
+            lines.push(tint_line(
+                Line::from(Span::styled(glyph, Style::default().fg(pulse))),
+                bg,
+                inner_width,
+            ));
+        }
     }
     lines.push(Line::from(""));
 }
@@ -287,16 +306,14 @@ fn draw_chat(frame: &mut Frame, app: &App) {
         .split(area);
 
     let header_tail = if app.streaming {
-        let pulse = theme::thinking_pulse(app.spinner_tick);
         vec![
             Span::styled(
-                theme::thinking_glyph(app.spinner_tick),
-                Style::default().fg(pulse).add_modifier(Modifier::BOLD),
+                theme::spinner_frame(app.spinner_tick).to_string(),
+                Style::default()
+                    .fg(theme::WARNING)
+                    .add_modifier(Modifier::BOLD),
             ),
-            Span::styled(
-                format!(" {}… ", app.thinking_verb),
-                Style::default().fg(pulse).add_modifier(Modifier::BOLD),
-            ),
+            Span::styled(" generating… ", Style::default().fg(theme::WARNING)),
             Span::styled("(Esc to cancel)", theme::footer_hint()),
         ]
     } else {
@@ -329,16 +346,23 @@ fn draw_chat(frame: &mut Frame, app: &App) {
             msg.role.clone(),
             &msg.content,
             inner_width,
-            false,
+            None,
         );
     }
     if app.streaming || !app.stream_buf.is_empty() {
+        let thinking = app.streaming.then(|| {
+            (
+                theme::thinking_glyph(app.spinner_tick),
+                app.thinking_verb,
+                theme::thinking_pulse(app.spinner_tick),
+            )
+        });
         push_bubble(
             &mut lines,
             Role::Assistant,
             &app.stream_buf,
             inner_width,
-            app.streaming,
+            thinking,
         );
     }
 
