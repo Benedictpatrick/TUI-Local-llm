@@ -71,12 +71,17 @@ async fn run(terminal: &mut Terminal<CrosstermBackend<io::Stdout>>, app: &mut Ap
 fn handle_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> Action {
     match app.screen {
         Screen::ModelPicker => match code {
-            KeyCode::Char('q') => {
-                app.should_quit = true;
+            KeyCode::Esc => {
+                if app.model_filter.is_empty() {
+                    app.should_quit = true;
+                } else {
+                    app.model_filter.clear();
+                    app.model_cursor = 0;
+                }
                 Action::None
             }
-            KeyCode::Char('r') => Action::RefreshModels,
-            KeyCode::Char('h') => {
+            KeyCode::Char('r') if modifiers.contains(KeyModifiers::CONTROL) => Action::RefreshModels,
+            KeyCode::Char('h') if modifiers.contains(KeyModifiers::CONTROL) => {
                 app.refresh_sessions();
                 app.screen = Screen::SessionPicker;
                 Action::None
@@ -88,24 +93,55 @@ fn handle_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> Action {
                 Action::None
             }
             KeyCode::Down => {
-                if app.model_cursor + 1 < app.models.len() {
+                let count = app.filtered_model_indices().len();
+                if app.model_cursor + 1 < count {
                     app.model_cursor += 1;
                 }
                 Action::None
             }
             KeyCode::Enter => {
-                if let Some(model) = app.models.get(app.model_cursor).cloned() {
-                    app.start_new_session(model.name);
+                let indices = app.filtered_model_indices();
+                if let Some(&i) = indices.get(app.model_cursor) {
+                    let name = app.models[i].name.clone();
+                    app.start_new_session(name);
                 }
+                Action::None
+            }
+            KeyCode::Backspace => {
+                app.model_filter_backspace();
+                Action::None
+            }
+            KeyCode::Char(c) => {
+                app.model_filter_push(c);
                 Action::None
             }
             _ => Action::None,
         },
         Screen::SessionPicker => {
+            if app.session_rename_buf.is_some() {
+                match code {
+                    KeyCode::Esc => app.cancel_rename_session(),
+                    KeyCode::Enter => app.commit_rename_session(),
+                    KeyCode::Backspace => {
+                        if let Some(buf) = app.session_rename_buf.as_mut() {
+                            buf.pop();
+                        }
+                    }
+                    KeyCode::Char(c) => {
+                        if let Some(buf) = app.session_rename_buf.as_mut() {
+                            buf.push(c);
+                        }
+                    }
+                    _ => {}
+                }
+                return Action::None;
+            }
             match code {
                 KeyCode::Char('q') => app.should_quit = true,
                 KeyCode::Esc => app.screen = Screen::ModelPicker,
                 KeyCode::Char('n') => app.screen = Screen::ModelPicker,
+                KeyCode::Char('d') => app.delete_selected_session(),
+                KeyCode::Char('r') => app.start_rename_session(),
                 KeyCode::Up => {
                     if app.session_cursor > 0 {
                         app.session_cursor -= 1;
@@ -141,13 +177,21 @@ fn handle_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> Action {
                     app.refresh_sessions();
                     app.screen = Screen::SessionPicker;
                 }
+                KeyCode::Enter if modifiers.contains(KeyModifiers::ALT) => {
+                    app.input_newline();
+                }
                 KeyCode::Enter => app.send_message(),
-                KeyCode::Backspace => {
-                    app.input.pop();
-                }
-                KeyCode::Char(c) => {
-                    app.input.push(c);
-                }
+                KeyCode::Backspace => app.input_backspace(),
+                KeyCode::Delete => app.input_delete_forward(),
+                KeyCode::Left => app.input_move_left(),
+                KeyCode::Right => app.input_move_right(),
+                KeyCode::Home => app.input_home(),
+                KeyCode::End => app.input_end(),
+                KeyCode::PageUp => app.scroll_up(6),
+                KeyCode::PageDown => app.scroll_down(6),
+                KeyCode::Up if modifiers.contains(KeyModifiers::CONTROL) => app.scroll_up(2),
+                KeyCode::Down if modifiers.contains(KeyModifiers::CONTROL) => app.scroll_down(2),
+                KeyCode::Char(c) => app.input_insert(c),
                 _ => {}
             }
             Action::None

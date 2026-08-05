@@ -83,6 +83,24 @@ impl Storage {
         Ok(rows.filter_map(|r| r.ok()).collect())
     }
 
+    pub fn delete_session(&self, session_id: i64) -> Result<()> {
+        self.conn.execute(
+            "DELETE FROM messages WHERE session_id = ?1",
+            params![session_id],
+        )?;
+        self.conn
+            .execute("DELETE FROM sessions WHERE id = ?1", params![session_id])?;
+        Ok(())
+    }
+
+    pub fn rename_session(&self, session_id: i64, title: &str) -> Result<()> {
+        self.conn.execute(
+            "UPDATE sessions SET title = ?1 WHERE id = ?2",
+            params![title, session_id],
+        )?;
+        Ok(())
+    }
+
     pub fn load_messages(&self, session_id: i64) -> Result<Vec<ChatMessage>> {
         let mut stmt = self.conn.prepare(
             "SELECT role, content FROM messages WHERE session_id = ?1 ORDER BY id ASC",
@@ -137,5 +155,28 @@ mod tests {
         assert_eq!(messages[0].content, "hello");
         assert_eq!(messages[1].role, Role::Assistant);
         assert_eq!(messages[1].content, "hi there");
+    }
+
+    #[test]
+    fn renames_and_deletes_session() {
+        let storage = Storage::open(":memory:").unwrap();
+        let session_id = storage.create_session("Old title", "llama3.2").unwrap();
+        storage
+            .append_message(
+                session_id,
+                &ChatMessage {
+                    role: Role::User,
+                    content: "hi".into(),
+                },
+            )
+            .unwrap();
+
+        storage.rename_session(session_id, "New title").unwrap();
+        let sessions = storage.list_sessions().unwrap();
+        assert_eq!(sessions[0].title, "New title");
+
+        storage.delete_session(session_id).unwrap();
+        assert!(storage.list_sessions().unwrap().is_empty());
+        assert!(storage.load_messages(session_id).unwrap().is_empty());
     }
 }

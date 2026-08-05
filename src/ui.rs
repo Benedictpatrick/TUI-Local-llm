@@ -1,12 +1,13 @@
-use ratatui::layout::{Constraint, Direction, Layout, Rect};
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::layout::{Constraint, Direction, Layout};
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span, Text};
-use ratatui::widgets::{Block, Borders, List, ListItem, Paragraph, Wrap};
+use ratatui::widgets::{List, ListItem, Paragraph, Wrap};
 use ratatui::Frame;
 
 use crate::app::{App, Screen};
 use crate::markdown::render_markdown;
 use crate::ollama::Role;
+use crate::theme;
 
 pub fn draw(frame: &mut Frame, app: &App) {
     match app.screen {
@@ -16,65 +17,109 @@ pub fn draw(frame: &mut Frame, app: &App) {
     }
 }
 
+fn footer_line(hints: &[(&str, &str)]) -> Line<'static> {
+    let mut spans = Vec::new();
+    for (i, (key, desc)) in hints.iter().enumerate() {
+        if i > 0 {
+            spans.push(Span::styled("   ", theme::footer_hint()));
+        }
+        spans.push(Span::styled(key.to_string(), theme::key_hint()));
+        spans.push(Span::styled(format!(" {desc}"), theme::footer_hint()));
+    }
+    Line::from(spans)
+}
+
 fn draw_model_picker(frame: &mut Frame, app: &App) {
     let area = frame.area();
     let chunks = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([Constraint::Length(3), Constraint::Min(0), Constraint::Length(3)])
+        .constraints([
+            Constraint::Length(3),
+            Constraint::Length(3),
+            Constraint::Min(0),
+            Constraint::Length(3),
+        ])
         .split(area);
 
-    let title = Paragraph::new("ollie — local Ollama TUI chat")
-        .style(Style::default().add_modifier(Modifier::BOLD))
-        .block(Block::default().borders(Borders::ALL));
+    let title = Paragraph::new(Span::styled(
+        "ollie — local Ollama TUI chat",
+        Style::default().add_modifier(Modifier::BOLD).fg(theme::HEADING),
+    ))
+    .block(theme::panel_active(""));
     frame.render_widget(title, chunks[0]);
+
+    let search_label = if app.model_filter.is_empty() {
+        "type to search models".to_string()
+    } else {
+        app.model_filter.clone()
+    };
+    let search = Paragraph::new(Span::styled(search_label, Style::default().fg(theme::TEXT)))
+        .block(theme::panel("search"));
+    frame.render_widget(search, chunks[1]);
 
     if let Some(err) = &app.startup_error {
         let msg = Paragraph::new(vec![
             Line::from(Span::styled(
                 "Could not connect to Ollama",
-                Style::default().fg(Color::Red).add_modifier(Modifier::BOLD),
+                Style::default().fg(theme::ERROR).add_modifier(Modifier::BOLD),
             )),
             Line::from(""),
-            Line::from(err.as_str()),
+            Line::from(Span::styled(err.as_str(), Style::default().fg(theme::TEXT))),
             Line::from(""),
-            Line::from("Press 'r' to retry, or 'q' to quit."),
+            Line::from(Span::styled(
+                "Press 'r' to retry, or 'q' to quit.",
+                Style::default().fg(theme::MUTED),
+            )),
         ])
         .wrap(Wrap { trim: true })
-        .block(Block::default().borders(Borders::ALL).title("Error"));
-        frame.render_widget(msg, chunks[1]);
+        .block(theme::panel("error"));
+        frame.render_widget(msg, chunks[2]);
     } else if app.models.is_empty() {
-        let msg = Paragraph::new(
+        let msg = Paragraph::new(Span::styled(
             "No models installed. Run `ollama pull llama3.2` (or any model) then press 'r' to retry.",
-        )
+            Style::default().fg(theme::TEXT),
+        ))
         .wrap(Wrap { trim: true })
-        .block(Block::default().borders(Borders::ALL).title("No models"));
-        frame.render_widget(msg, chunks[1]);
+        .block(theme::panel("no models"));
+        frame.render_widget(msg, chunks[2]);
     } else {
-        let items: Vec<ListItem> = app
-            .models
-            .iter()
-            .enumerate()
-            .map(|(i, m)| {
-                let style = if i == app.model_cursor {
-                    Style::default().fg(Color::Black).bg(Color::Cyan)
-                } else {
-                    Style::default()
-                };
-                let size_mb = m.size / 1_000_000;
-                ListItem::new(format!("{}  ({} MB)", m.name, size_mb)).style(style)
-            })
-            .collect();
-        let list = List::new(items).block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title("Select a model (↑/↓, Enter)"),
-        );
-        frame.render_widget(list, chunks[1]);
+        let indices = app.filtered_model_indices();
+        if indices.is_empty() {
+            let msg = Paragraph::new(Span::styled(
+                "No models match your search.",
+                Style::default().fg(theme::MUTED),
+            ))
+            .block(theme::panel("select a model"));
+            frame.render_widget(msg, chunks[2]);
+        } else {
+            let items: Vec<ListItem> = indices
+                .iter()
+                .enumerate()
+                .map(|(row, &i)| {
+                    let m = &app.models[i];
+                    let size_mb = m.size / 1_000_000;
+                    let style = if row == app.model_cursor {
+                        theme::selected()
+                    } else {
+                        Style::default().fg(theme::TEXT)
+                    };
+                    ListItem::new(format!("  {}   ({} MB)", m.name, size_mb)).style(style)
+                })
+                .collect();
+            let list = List::new(items).block(theme::panel_active("select a model  ↑/↓ · Enter"));
+            frame.render_widget(list, chunks[2]);
+        }
     }
 
-    let footer = Paragraph::new("h: history   Enter: select   r: refresh   q: quit")
-        .block(Block::default().borders(Borders::ALL));
-    frame.render_widget(footer, chunks[2]);
+    let footer = Paragraph::new(footer_line(&[
+        ("type", "search"),
+        ("enter", "select"),
+        ("ctrl+h", "history"),
+        ("ctrl+r", "refresh"),
+        ("esc", "clear/quit"),
+    ]))
+    .block(theme::panel(""));
+    frame.render_widget(footer, chunks[3]);
 }
 
 fn draw_session_picker(frame: &mut Frame, app: &App) {
@@ -84,14 +129,19 @@ fn draw_session_picker(frame: &mut Frame, app: &App) {
         .constraints([Constraint::Length(3), Constraint::Min(0), Constraint::Length(3)])
         .split(area);
 
-    let title = Paragraph::new("Session history")
-        .style(Style::default().add_modifier(Modifier::BOLD))
-        .block(Block::default().borders(Borders::ALL));
+    let title = Paragraph::new(Span::styled(
+        "Session history",
+        Style::default().add_modifier(Modifier::BOLD).fg(theme::HEADING),
+    ))
+    .block(theme::panel_active(""));
     frame.render_widget(title, chunks[0]);
 
     if app.sessions.is_empty() {
-        let msg = Paragraph::new("No saved sessions yet.")
-            .block(Block::default().borders(Borders::ALL));
+        let msg = Paragraph::new(Span::styled(
+            "No saved sessions yet.",
+            Style::default().fg(theme::MUTED),
+        ))
+        .block(theme::panel(""));
         frame.render_widget(msg, chunks[1]);
     } else {
         let items: Vec<ListItem> = app
@@ -99,64 +149,83 @@ fn draw_session_picker(frame: &mut Frame, app: &App) {
             .iter()
             .enumerate()
             .map(|(i, s)| {
-                let style = if i == app.session_cursor {
-                    Style::default().fg(Color::Black).bg(Color::Cyan)
+                let selected = i == app.session_cursor;
+                let style = if selected {
+                    theme::selected()
                 } else {
-                    Style::default()
+                    Style::default().fg(theme::TEXT)
                 };
-                ListItem::new(format!("{}  [{}]  {}", s.title, s.model, s.updated_at)).style(style)
+                let label = if selected {
+                    if let Some(buf) = &app.session_rename_buf {
+                        format!("  {buf}▏  [{}]  {}", s.model, s.updated_at)
+                    } else {
+                        format!("  {}  [{}]  {}", s.title, s.model, s.updated_at)
+                    }
+                } else {
+                    format!("  {}  [{}]  {}", s.title, s.model, s.updated_at)
+                };
+                ListItem::new(label).style(style)
             })
             .collect();
-        let list = List::new(items).block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title("↑/↓, Enter to resume"),
-        );
+        let list = List::new(items).block(theme::panel_active("↑/↓ · Enter to resume"));
         frame.render_widget(list, chunks[1]);
     }
 
-    let footer = Paragraph::new("Esc: back   n: new chat   q: quit")
-        .block(Block::default().borders(Borders::ALL));
+    let footer = if app.session_rename_buf.is_some() {
+        Paragraph::new(footer_line(&[("enter", "save"), ("esc", "cancel")]))
+    } else {
+        Paragraph::new(footer_line(&[
+            ("enter", "resume"),
+            ("r", "rename"),
+            ("d", "delete"),
+            ("n", "new chat"),
+            ("esc", "back"),
+        ]))
+    }
+    .block(theme::panel(""));
     frame.render_widget(footer, chunks[2]);
 }
 
 fn draw_chat(frame: &mut Frame, app: &App) {
     let area = frame.area();
+
+    let input_height = (app.input_str().lines().count().max(1) as u16 + 2).min(8);
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(3),
             Constraint::Min(0),
-            Constraint::Length(3),
+            Constraint::Length(input_height),
         ])
         .split(area);
 
     let (status, status_color) = if app.streaming {
         (
             "waiting for response... (Esc to cancel)".to_string(),
-            Color::Yellow,
+            theme::WARNING,
         )
     } else {
         (
             app.status
                 .clone()
                 .unwrap_or_else(|| "Ctrl+H: history   Esc: quit".to_string()),
-            Color::Reset,
+            theme::MUTED,
         )
     };
     let header = Paragraph::new(Line::from(vec![
-        Span::raw(format!("model: {}   |   ", app.current_model)),
+        Span::styled(format!("model: {}", app.current_model), Style::default().fg(theme::TEXT)),
+        Span::styled("   |   ", theme::footer_hint()),
         Span::styled(status, Style::default().fg(status_color).add_modifier(Modifier::BOLD)),
     ]))
-    .block(Block::default().borders(Borders::ALL).title("ollie"));
+    .block(theme::panel_active("ollie"));
     frame.render_widget(header, chunks[0]);
 
     let mut lines: Vec<Line> = Vec::new();
     for msg in &app.messages {
         let (label, color) = match msg.role {
-            Role::User => ("you", Color::Green),
-            Role::Assistant => ("assistant", Color::Cyan),
-            Role::System => ("system", Color::Yellow),
+            Role::User => ("you", theme::SUCCESS),
+            Role::Assistant => ("assistant", theme::ACCENT),
+            Role::System => ("system", theme::WARNING),
         };
         lines.push(Line::from(Span::styled(
             format!("── {label} ──"),
@@ -168,13 +237,13 @@ fn draw_chat(frame: &mut Frame, app: &App) {
     if app.streaming || !app.stream_buf.is_empty() {
         lines.push(Line::from(Span::styled(
             "── assistant ──",
-            Style::default().fg(Color::Cyan).add_modifier(Modifier::BOLD),
+            Style::default().fg(theme::ACCENT).add_modifier(Modifier::BOLD),
         )));
         lines.extend(render_markdown(&app.stream_buf).lines);
         if app.streaming {
             lines.push(Line::from(Span::styled(
                 "▋",
-                Style::default().fg(Color::Cyan),
+                Style::default().fg(theme::ACCENT),
             )));
         }
     }
@@ -182,31 +251,56 @@ fn draw_chat(frame: &mut Frame, app: &App) {
     let total_lines = lines.len() as u16;
     let viewport_h = chunks[1].height.saturating_sub(2);
     let max_scroll = total_lines.saturating_sub(viewport_h);
-    let scroll = max_scroll; // auto-scroll to bottom
+    let scroll = if app.chat_auto_scroll {
+        max_scroll
+    } else {
+        max_scroll.saturating_sub(app.chat_scroll.min(max_scroll))
+    };
 
+    let chat_title = if app.chat_auto_scroll {
+        "chat".to_string()
+    } else {
+        "chat  (scrolled up — PgDn to jump to bottom)".to_string()
+    };
     let chat = Paragraph::new(Text::from(lines))
         .wrap(Wrap { trim: false })
         .scroll((scroll, 0))
-        .block(Block::default().borders(Borders::ALL).title("chat"));
+        .block(theme::panel(&chat_title));
     frame.render_widget(chat, chunks[1]);
 
     let input_title = if app.streaming {
         "thinking..."
     } else {
-        "message (Enter to send)"
+        "message  ·  Enter to send  ·  Alt+Enter for newline"
     };
-    let input = Paragraph::new(app.input.as_str())
-        .block(Block::default().borders(Borders::ALL).title(input_title));
+    let input_text = app.input_str();
+    let input = Paragraph::new(Text::from(
+        input_text
+            .split('\n')
+            .map(|l| Line::from(Span::styled(l.to_string(), Style::default().fg(theme::TEXT))))
+            .collect::<Vec<_>>(),
+    ))
+    .wrap(Wrap { trim: false })
+    .block(theme::panel_active(input_title));
     frame.render_widget(input, chunks[2]);
 
     if !app.streaming {
-        let cursor_x = chunks[2].x + 1 + app.input.len() as u16;
-        let cursor_y = chunks[2].y + 1;
-        frame.set_cursor_position((cursor_x.min(chunks[2].x + chunks[2].width.saturating_sub(2)), cursor_y));
+        // Locate cursor row/col within the (possibly multi-line) input text.
+        let mut row = 0u16;
+        let mut col = 0u16;
+        for (i, ch) in app.input.iter().enumerate() {
+            if i == app.input_cursor {
+                break;
+            }
+            if *ch == '\n' {
+                row += 1;
+                col = 0;
+            } else {
+                col += 1;
+            }
+        }
+        let cursor_x = (chunks[2].x + 1 + col).min(chunks[2].x + chunks[2].width.saturating_sub(2));
+        let cursor_y = (chunks[2].y + 1 + row).min(chunks[2].y + chunks[2].height.saturating_sub(2));
+        frame.set_cursor_position((cursor_x, cursor_y));
     }
-}
-
-#[allow(dead_code)]
-fn clamp_rect(r: Rect) -> Rect {
-    r
 }

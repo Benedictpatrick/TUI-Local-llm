@@ -31,17 +31,40 @@ ollie
 
 ## Usage
 
-On launch you'll see a list of your installed models. Pick one to start a new chat.
+On launch you'll see a searchable list of your installed models. Just start typing to filter, pick one to start a new chat.
+
+**Model picker**
 
 | Key | Action |
 |---|---|
-| `↑` / `↓` | Move selection (model/session picker) |
-| `Enter` | Select model / send message / resume session |
-| `Ctrl+H` | Open chat history browser (from a chat) |
-| `h` | Open chat history browser (from model picker) |
-| `Esc` | Quit / back |
-| `q` | Quit (from picker screens) |
-| `r` | Retry connecting to Ollama |
+| type | filter models by name |
+| `↑` / `↓` | move selection |
+| `Enter` | select model / start chat |
+| `Ctrl+H` | open chat history |
+| `Ctrl+R` | retry connecting to Ollama |
+| `Esc` | clear search, or quit if search is empty |
+
+**Chat**
+
+| Key | Action |
+|---|---|
+| `Enter` | send message |
+| `Alt+Enter` | insert a newline without sending |
+| `←` `→` `Home` `End` `Backspace` `Delete` | edit the input like a normal text field |
+| `PageUp` / `PageDown` | scroll chat history up/down |
+| `Ctrl+H` | open chat history browser |
+| `Esc` | cancel an in-flight response, or quit if idle |
+
+**Session history**
+
+| Key | Action |
+|---|---|
+| `↑` / `↓` | move selection |
+| `Enter` | resume session |
+| `r` | rename session (type new title, `Enter` to save, `Esc` to cancel) |
+| `d` | delete session |
+| `n` | start a new chat |
+| `Esc` | back |
 
 Chat history lives in `~/.ollie/history.db` (SQLite).
 
@@ -50,6 +73,7 @@ Chat history lives in `~/.ollie/history.db` (SQLite).
 - `src/ollama.rs` — thin async client for Ollama's local REST API (`/api/tags`, streaming `/api/chat`)
 - `src/storage.rs` — SQLite-backed session/message persistence
 - `src/markdown.rs` — markdown → styled terminal text, with `syntect`-powered code highlighting
+- `src/theme.rs` — shared dark-mode color palette and panel styling
 - `src/app.rs` / `src/ui.rs` — app state machine and [ratatui](https://ratatui.rs) rendering
 - `src/main.rs` — terminal setup and the event loop
 
