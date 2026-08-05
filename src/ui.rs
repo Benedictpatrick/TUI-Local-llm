@@ -131,13 +131,24 @@ fn draw_chat(frame: &mut Frame, app: &App) {
         ])
         .split(area);
 
-    let status = app
-        .status
-        .clone()
-        .unwrap_or_else(|| "Ctrl+H: history   Esc: quit".to_string());
-    let header = Paragraph::new(format!("model: {}   |   {}", app.current_model, status))
-        .style(Style::default().add_modifier(Modifier::BOLD))
-        .block(Block::default().borders(Borders::ALL).title("ollie"));
+    let (status, status_color) = if app.streaming {
+        (
+            "waiting for response... (Esc to cancel)".to_string(),
+            Color::Yellow,
+        )
+    } else {
+        (
+            app.status
+                .clone()
+                .unwrap_or_else(|| "Ctrl+H: history   Esc: quit".to_string()),
+            Color::Reset,
+        )
+    };
+    let header = Paragraph::new(Line::from(vec![
+        Span::raw(format!("model: {}   |   ", app.current_model)),
+        Span::styled(status, Style::default().fg(status_color).add_modifier(Modifier::BOLD)),
+    ]))
+    .block(Block::default().borders(Borders::ALL).title("ollie"));
     frame.render_widget(header, chunks[0]);
 
     let mut lines: Vec<Line> = Vec::new();

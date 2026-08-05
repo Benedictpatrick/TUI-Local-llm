@@ -1,9 +1,3 @@
-mod app;
-mod markdown;
-mod ollama;
-mod storage;
-mod ui;
-
 use std::io;
 use std::time::Duration;
 
@@ -14,9 +8,10 @@ use crossterm::terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScree
 use ratatui::backend::CrosstermBackend;
 use ratatui::Terminal;
 
-use app::{App, Screen};
-use ollama::OllamaClient;
-use storage::Storage;
+use ollie::app::{App, Screen};
+use ollie::ollama::OllamaClient;
+use ollie::storage::Storage;
+use ollie::ui;
 
 const TICK_RATE: Duration = Duration::from_millis(50);
 
@@ -132,7 +127,13 @@ fn handle_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> Action {
         }
         Screen::Chat => {
             match code {
-                KeyCode::Esc => app.should_quit = true,
+                KeyCode::Esc => {
+                    if app.streaming {
+                        app.cancel_stream();
+                    } else {
+                        app.should_quit = true;
+                    }
+                }
                 KeyCode::Char('c') if modifiers.contains(KeyModifiers::CONTROL) => {
                     app.should_quit = true;
                 }

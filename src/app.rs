@@ -147,6 +147,15 @@ impl App {
         });
     }
 
+    /// Cancels the in-flight request. The spawned task keeps running to completion
+    /// in the background, but its output is dropped since the receiver goes away.
+    pub fn cancel_stream(&mut self) {
+        self.streaming = false;
+        self.stream_rx = None;
+        self.stream_buf.clear();
+        self.status = Some("Cancelled.".to_string());
+    }
+
     /// Drains any pending stream events without blocking. Returns true if UI state changed.
     pub fn poll_stream(&mut self) -> bool {
         let mut changed = false;
