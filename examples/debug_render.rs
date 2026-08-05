@@ -1,7 +1,7 @@
-use ollie::app::App;
-use ollie::ollama::{ChatMessage, OllamaClient, Role};
-use ollie::storage::Storage;
-use ollie::ui;
+use ollie_tui::app::App;
+use ollie_tui::ollama::{ChatMessage, OllamaClient, Role};
+use ollie_tui::storage::Storage;
+use ollie_tui::ui;
 use ratatui::backend::TestBackend;
 use ratatui::Terminal;
 
@@ -9,7 +9,7 @@ fn main() {
     let storage = Storage::open(":memory:").unwrap();
     let client = OllamaClient::new();
     let mut app = App::new(client, storage);
-    app.screen = ollie::app::Screen::Chat;
+    app.screen = ollie_tui::app::Screen::Chat;
     app.current_model = "dolphin-llama3:latest".to_string();
     app.messages.push(ChatMessage {
         role: Role::User,
@@ -17,7 +17,9 @@ fn main() {
     });
     app.messages.push(ChatMessage {
         role: Role::Assistant,
-        content: "Sure thing!\n\n```rust\nfn main() {\n    println!(\"hello\");\n}\n```\n\nThat's it.".to_string(),
+        content:
+            "Sure thing!\n\n```rust\nfn main() {\n    println!(\"hello\");\n}\n```\n\nThat's it."
+                .to_string(),
     });
     app.streaming = true;
     app.stream_buf = "Still typing...".to_string();

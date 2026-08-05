@@ -4,14 +4,16 @@ use std::time::Duration;
 use anyhow::Result;
 use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
 use crossterm::execute;
-use crossterm::terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen};
+use crossterm::terminal::{
+    disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
+};
 use ratatui::backend::CrosstermBackend;
 use ratatui::Terminal;
 
-use ollie::app::{App, Screen};
-use ollie::ollama::OllamaClient;
-use ollie::storage::Storage;
-use ollie::ui;
+use ollie_tui::app::{App, Screen};
+use ollie_tui::ollama::OllamaClient;
+use ollie_tui::storage::Storage;
+use ollie_tui::ui;
 
 const TICK_RATE: Duration = Duration::from_millis(50);
 
@@ -83,7 +85,9 @@ fn handle_key(app: &mut App, code: KeyCode, modifiers: KeyModifiers) -> Action {
                 }
                 Action::None
             }
-            KeyCode::Char('r') if modifiers.contains(KeyModifiers::CONTROL) => Action::RefreshModels,
+            KeyCode::Char('r') if modifiers.contains(KeyModifiers::CONTROL) => {
+                Action::RefreshModels
+            }
             KeyCode::F(2) => {
                 app.refresh_sessions();
                 app.screen = Screen::SessionPicker;

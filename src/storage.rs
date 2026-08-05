@@ -102,14 +102,14 @@ impl Storage {
     }
 
     pub fn load_messages(&self, session_id: i64) -> Result<Vec<ChatMessage>> {
-        let mut stmt = self.conn.prepare(
-            "SELECT role, content FROM messages WHERE session_id = ?1 ORDER BY id ASC",
-        )?;
+        let mut stmt = self
+            .conn
+            .prepare("SELECT role, content FROM messages WHERE session_id = ?1 ORDER BY id ASC")?;
         let rows = stmt.query_map(params![session_id], |row| {
             let role: String = row.get(0)?;
             let content: String = row.get(1)?;
             Ok(ChatMessage {
-                role: Role::from_str(&role),
+                role: Role::from_db_str(&role),
                 content,
             })
         })?;

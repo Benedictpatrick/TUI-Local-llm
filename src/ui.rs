@@ -13,21 +13,43 @@ use crate::theme;
 /// Renders one chat turn as a background-tinted "bubble": a role header
 /// followed by its (already markdown-rendered) content lines padded out
 /// to `inner_width` so the tint reads as a full-width card.
-fn push_bubble(lines: &mut Vec<Line<'static>>, role: Role, content: &str, inner_width: usize, live: bool) {
+fn push_bubble(
+    lines: &mut Vec<Line<'static>>,
+    role: Role,
+    content: &str,
+    inner_width: usize,
+    live: bool,
+) {
     let (icon, label, fg, bg) = match role {
-        Role::User => (theme::ICON_USER, "you", theme::USER_BUBBLE_FG, theme::USER_BUBBLE_BG),
+        Role::User => (
+            theme::ICON_USER,
+            "you",
+            theme::USER_BUBBLE_FG,
+            theme::USER_BUBBLE_BG,
+        ),
         Role::Assistant => (
             theme::ICON_ASSISTANT,
             "assistant",
             theme::ASSISTANT_BUBBLE_FG,
             theme::ASSISTANT_BUBBLE_BG,
         ),
-        Role::System => (theme::ICON_SYSTEM, "system", theme::SYSTEM_BUBBLE_FG, theme::SYSTEM_BUBBLE_BG),
+        Role::System => (
+            theme::ICON_SYSTEM,
+            "system",
+            theme::SYSTEM_BUBBLE_FG,
+            theme::SYSTEM_BUBBLE_BG,
+        ),
     };
 
     lines.push(Line::from(vec![
-        Span::styled(format!("╭ {icon} "), Style::default().fg(fg).add_modifier(Modifier::BOLD)),
-        Span::styled(label.to_string(), Style::default().fg(fg).add_modifier(Modifier::BOLD)),
+        Span::styled(
+            format!("╭ {icon} "),
+            Style::default().fg(fg).add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(
+            label.to_string(),
+            Style::default().fg(fg).add_modifier(Modifier::BOLD),
+        ),
         Span::styled(" ─", Style::default().fg(fg)),
     ]));
 
@@ -50,7 +72,11 @@ fn tint_line(line: Line<'static>, bg: Color, inner_width: usize) -> Line<'static
     spans.push(Span::styled(" ", Style::default().bg(bg)));
     for span in line.spans {
         width += UnicodeWidthStr::width(span.content.as_ref());
-        let style = if span.style.bg.is_none() { span.style.bg(bg) } else { span.style };
+        let style = if span.style.bg.is_none() {
+            span.style.bg(bg)
+        } else {
+            span.style
+        };
         spans.push(Span::styled(span.content, style));
     }
     let pad = inner_width.saturating_sub(width + 1);
@@ -94,7 +120,9 @@ fn draw_model_picker(frame: &mut Frame, app: &App) {
 
     let title = Paragraph::new(Span::styled(
         "ollie — local Ollama TUI chat",
-        Style::default().add_modifier(Modifier::BOLD).fg(theme::HEADING),
+        Style::default()
+            .add_modifier(Modifier::BOLD)
+            .fg(theme::HEADING),
     ))
     .block(theme::panel_active(""));
     frame.render_widget(title, chunks[0]);
@@ -112,7 +140,9 @@ fn draw_model_picker(frame: &mut Frame, app: &App) {
         let msg = Paragraph::new(vec![
             Line::from(Span::styled(
                 "Could not connect to Ollama",
-                Style::default().fg(theme::ERROR).add_modifier(Modifier::BOLD),
+                Style::default()
+                    .fg(theme::ERROR)
+                    .add_modifier(Modifier::BOLD),
             )),
             Line::from(""),
             Line::from(Span::styled(err.as_str(), Style::default().fg(theme::TEXT))),
@@ -177,12 +207,18 @@ fn draw_session_picker(frame: &mut Frame, app: &App) {
     let area = frame.area();
     let chunks = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([Constraint::Length(3), Constraint::Min(0), Constraint::Length(3)])
+        .constraints([
+            Constraint::Length(3),
+            Constraint::Min(0),
+            Constraint::Length(3),
+        ])
         .split(area);
 
     let title = Paragraph::new(Span::styled(
         "Session history",
-        Style::default().add_modifier(Modifier::BOLD).fg(theme::HEADING),
+        Style::default()
+            .add_modifier(Modifier::BOLD)
+            .fg(theme::HEADING),
     ))
     .block(theme::panel_active(""));
     frame.render_widget(title, chunks[0]);
@@ -267,9 +303,17 @@ fn draw_chat(frame: &mut Frame, app: &App) {
         )
     };
     let header = Paragraph::new(Line::from(vec![
-        Span::styled(format!("model: {}", app.current_model), Style::default().fg(theme::TEXT)),
+        Span::styled(
+            format!("model: {}", app.current_model),
+            Style::default().fg(theme::TEXT),
+        ),
         Span::styled("   |   ", theme::footer_hint()),
-        Span::styled(status, Style::default().fg(status_color).add_modifier(Modifier::BOLD)),
+        Span::styled(
+            status,
+            Style::default()
+                .fg(status_color)
+                .add_modifier(Modifier::BOLD),
+        ),
     ]))
     .block(theme::panel_active("ollie"));
     frame.render_widget(header, chunks[0]);
@@ -278,7 +322,13 @@ fn draw_chat(frame: &mut Frame, app: &App) {
 
     let mut lines: Vec<Line> = Vec::new();
     for msg in &app.messages {
-        push_bubble(&mut lines, msg.role.clone(), &msg.content, inner_width, false);
+        push_bubble(
+            &mut lines,
+            msg.role.clone(),
+            &msg.content,
+            inner_width,
+            false,
+        );
     }
     if app.streaming || !app.stream_buf.is_empty() {
         push_bubble(
@@ -319,7 +369,12 @@ fn draw_chat(frame: &mut Frame, app: &App) {
     let input = Paragraph::new(Text::from(
         input_text
             .split('\n')
-            .map(|l| Line::from(Span::styled(l.to_string(), Style::default().fg(theme::TEXT))))
+            .map(|l| {
+                Line::from(Span::styled(
+                    l.to_string(),
+                    Style::default().fg(theme::TEXT),
+                ))
+            })
             .collect::<Vec<_>>(),
     ))
     .wrap(Wrap { trim: false })
@@ -342,7 +397,8 @@ fn draw_chat(frame: &mut Frame, app: &App) {
             }
         }
         let cursor_x = (chunks[2].x + 1 + col).min(chunks[2].x + chunks[2].width.saturating_sub(2));
-        let cursor_y = (chunks[2].y + 1 + row).min(chunks[2].y + chunks[2].height.saturating_sub(2));
+        let cursor_y =
+            (chunks[2].y + 1 + row).min(chunks[2].y + chunks[2].height.saturating_sub(2));
         frame.set_cursor_position((cursor_x, cursor_y));
     }
 }

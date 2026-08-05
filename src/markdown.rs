@@ -34,13 +34,10 @@ fn highlight_code(code: &str, lang: &str) -> Vec<Line<'static>> {
 
     let mut lines = Vec::new();
     for line in LinesWithEndings::from(code) {
-        let ranges: Vec<(SynStyle, &str)> = highlighter
-            .highlight_line(line, ss)
-            .unwrap_or_default();
-        let mut spans: Vec<Span<'static>> = vec![Span::styled(
-            "  ",
-            Style::default().bg(theme::CODE_BG),
-        )];
+        let ranges: Vec<(SynStyle, &str)> =
+            highlighter.highlight_line(line, ss).unwrap_or_default();
+        let mut spans: Vec<Span<'static>> =
+            vec![Span::styled("  ", Style::default().bg(theme::CODE_BG))];
         spans.extend(ranges.into_iter().map(|(style, text)| {
             Span::styled(
                 text.trim_end_matches('\n').to_string(),
@@ -71,10 +68,7 @@ fn code_pill(lang: &str) -> Line<'static> {
                 .bg(theme::ACCENT_ALT)
                 .add_modifier(Modifier::BOLD),
         ),
-        Span::styled(
-            "─".repeat(6),
-            Style::default().fg(theme::MUTED),
-        ),
+        Span::styled("─".repeat(6), Style::default().fg(theme::MUTED)),
     ])
 }
 

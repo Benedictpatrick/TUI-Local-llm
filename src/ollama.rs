@@ -36,7 +36,7 @@ impl Role {
         }
     }
 
-    pub fn from_str(s: &str) -> Role {
+    pub fn from_db_str(s: &str) -> Role {
         match s {
             "assistant" => Role::Assistant,
             "system" => Role::System,
@@ -83,6 +83,12 @@ pub struct OllamaClient {
     http: reqwest::Client,
 }
 
+impl Default for OllamaClient {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl OllamaClient {
     pub fn new() -> Self {
         Self {
@@ -98,7 +104,9 @@ impl OllamaClient {
             .send()
             .await
             .map_err(|_| {
-                anyhow!("Could not connect to Ollama at {BASE_URL}. Is it running? Try `ollama serve`.")
+                anyhow!(
+                    "Could not connect to Ollama at {BASE_URL}. Is it running? Try `ollama serve`."
+                )
             })?;
 
         if !resp.status().is_success() {
@@ -179,7 +187,8 @@ impl OllamaClient {
                         }
                     }
                     Err(e) => {
-                        let _ = tx.send(StreamEvent::Error(format!("Failed to parse response: {e}")));
+                        let _ =
+                            tx.send(StreamEvent::Error(format!("Failed to parse response: {e}")));
                         return;
                     }
                 }

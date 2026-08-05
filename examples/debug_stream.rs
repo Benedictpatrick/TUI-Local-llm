@@ -1,4 +1,4 @@
-use ollie::ollama::{ChatMessage, OllamaClient, Role, StreamEvent};
+use ollie_tui::ollama::{ChatMessage, OllamaClient, Role, StreamEvent};
 use tokio::sync::mpsc::unbounded_channel;
 
 #[tokio::main]
@@ -10,7 +10,9 @@ async fn main() {
         content: "say hi in one word".into(),
     }];
     tokio::spawn(async move {
-        client.stream_chat("dolphin-llama3:latest", messages, tx).await;
+        client
+            .stream_chat("dolphin-llama3:latest", messages, tx)
+            .await;
     });
 
     while let Some(event) = rx.recv().await {

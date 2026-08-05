@@ -1,5 +1,10 @@
 # ollie 🦙
 
+[![CI](https://github.com/Benedictpatrick/TUI-Local-llm/actions/workflows/ci.yml/badge.svg)](https://github.com/Benedictpatrick/TUI-Local-llm/actions/workflows/ci.yml)
+[![Crates.io](https://img.shields.io/crates/v/ollie-tui.svg)](https://crates.io/crates/ollie-tui)
+[![Release](https://img.shields.io/github/v/release/Benedictpatrick/TUI-Local-llm)](https://github.com/Benedictpatrick/TUI-Local-llm/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A fast, polished terminal UI for chatting with your local [Ollama](https://ollama.com) models — the TUI, chat history, and syntax highlighting that the stock `ollama run` CLI doesn't give you.
 
 - **Streaming responses** — tokens render live as the model generates them, with an animated spinner while it thinks
@@ -15,19 +20,25 @@ A fast, polished terminal UI for chatting with your local [Ollama](https://ollam
 - At least one model pulled, e.g. `ollama pull llama3.2`
 - Rust 1.75+ (stable)
 
-## Install & run
+## Install
+
+**Option 1 — download a prebuilt binary** (no Rust needed)
+
+Grab the archive for your OS from the [latest release](https://github.com/Benedictpatrick/TUI-Local-llm/releases/latest), unpack it, and run the `ollie` (or `ollie.exe`) binary.
+
+**Option 2 — via cargo** (if you have Rust installed)
 
 ```bash
-git clone <your-repo-url>
-cd ollie
-cargo run --release
+cargo install ollie-tui
+ollie
 ```
 
-Or install it globally:
+**Option 3 — build from source**
 
 ```bash
-cargo install --path .
-ollie
+git clone https://github.com/Benedictpatrick/TUI-Local-llm.git
+cd TUI-Local-llm
+cargo run --release
 ```
 
 ## Usage

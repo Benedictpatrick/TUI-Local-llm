@@ -1,9 +1,22 @@
 [package]
-name = "ollie"
+name = "ollie-tui"
 version = "0.1.0"
 edition = "2021"
 description = "A polished terminal TUI chat client for local Ollama models"
 license = "MIT"
+repository = "https://github.com/Benedictpatrick/TUI-Local-llm"
+homepage = "https://github.com/Benedictpatrick/TUI-Local-llm"
+readme = "README.md"
+keywords = ["ollama", "tui", "chat", "llm", "cli"]
+categories = ["command-line-utilities"]
+
+[[bin]]
+name = "ollie"
+path = "src/main.rs"
+
+[lib]
+name = "ollie_tui"
+path = "src/lib.rs"
 
 [dependencies]
 ratatui = "0.29"
